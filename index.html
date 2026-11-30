@@ -47,7 +47,7 @@
           ⇥ Centrar entre Flechas ⇤
         </button>
         <button class="btn btn-sm" id="btn-adjust-arrows" title="Ajusta automáticamente las flechas fuera del recuadro de las moléculas para que no las corten">Ajustar Flechas</button>
-        <button class="btn btn-sm" id="btn-align-h" title="Alinear centros horizontales (mismo eje Y)">⇕ Alinear&nbsp;H</button>
+        <button class="btn btn-sm" id="btn-align-cores" title="Alinear núcleos: pone a la misma altura el centro de los anillos (benceno, naftaleno, indol con su pirimidina...) de las moléculas de cada fila; la flecha y el «+» van a esa altura (filas unidas por flechas horizontales o «+»). Con 2 o más moléculas seleccionadas, solo esas.">⬡ Alinear&nbsp;núcleos</button>
         <button class="btn btn-sm" id="btn-align-v" title="Alinear centros verticales (mismo eje X)">⇔ Alinear&nbsp;V</button>
         <button class="btn btn-sm" id="btn-distribute-h" title="Distribuir elementos con espaciado uniforme">⋯ Distribuir</button>
       </div>
@@ -242,9 +242,6 @@
           <span id="charge-mode-text">⚡ Modo Carga Activo: Clic en átomos para aplicar</span>
           <button id="btn-charge-mode-close" style="background: none; border: none; cursor: pointer; font-weight: bold; color: #64748b; font-size: 13px;" title="Salir de modo carga (Esc)">✕</button>
         </div>
-        <div style="display: flex; gap: 6px;">
-          <button class="btn btn-sm btn-outline" id="btn-quick-pyridinium" style="width: 100%; font-size: 11px;" title="Asignar carga formal (+) a piridinio o amonio cuaternario">⚡ Piridinio / Ion (+)</button>
-        </div>
       </div>
 
       <div class="panel-section" id="inspector-molecule" style="display: none;">
@@ -390,6 +387,9 @@
         <div style="font-size: 11px; font-weight: 600; color: #475569; margin: 6px 0 3px;">Siguiente Paso en el Esquema:</div>
         <button class="btn btn-sm btn-primary" id="btn-extend-problem-smart" style="width: 100%; margin-bottom: 6px; font-weight: bold;" title="Agrega la flecha en el eje seleccionado del recuadro (arriba, abajo, izquierda, derecha)">
           ➕ Agregar Flecha / Paso Siguiente
+        </button>
+        <button class="btn btn-sm" id="btn-add-coreactant" style="width: 100%; margin-bottom: 6px; font-weight: bold;" title="Añade otro recuadro unido con «+» (ej. 1a + 2a → 3a). Va a la derecha, o a la izquierda si el eje activo es el izquierdo; la flecha de ese lado se aparta para dejarle sitio. También sirve para productos (→ B + C).">
+          ＋ Añadir otro reactivo (A + B)
         </button>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px;">
           <button class="btn btn-sm" id="btn-extend-problem-right" title="Extender reacción hacia la derecha">➔ Derecha</button>

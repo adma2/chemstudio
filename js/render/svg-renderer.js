@@ -7,6 +7,7 @@
 import { ELEMENTS, formatChemicalFormula, getFormattedAtomDisplay, getAtomLonePairAngles, renderFormattedSvgText } from '../chem-engine/elements.js';
 import { ArrowRenderer } from './arrow-renderer.js';
 import { ReferenceBoxRenderer } from './reference-box.js';
+import { ProblemBuilder } from '../chem-engine/problem-builder.js';
 import { ChemState } from '../state.js';
 
 export class SvgRenderer {
@@ -111,6 +112,21 @@ export class SvgRenderer {
         continue;
       }
       boxLayer.appendChild(ReferenceBoxRenderer.render(box, isSelected, this.state));
+    }
+
+    // 1.1 Signo "+" entre co-reactivos (1a + 2a → 3a); se exporta aunque se oculten los recuadros
+    for (const p of ProblemBuilder.plusSigns(this.state)) {
+      const plus = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      plus.setAttribute('x', p.x);
+      plus.setAttribute('y', p.y + 8); // misma línea base que las letras de 22 px: el "+" queda centrado
+      plus.setAttribute('text-anchor', 'middle');
+      plus.setAttribute('font-family', 'Arial, Helvetica, sans-serif');
+      plus.setAttribute('font-size', '22');
+      plus.setAttribute('fill', this.state.isDarkMode ? '#ffffff' : '#0f172a');
+      plus.setAttribute('pointer-events', 'none');
+      plus.setAttribute('class', 'reactant-plus');
+      plus.textContent = '+';
+      boxLayer.appendChild(plus);
     }
 
     // 2. Flechas de Reacción

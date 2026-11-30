@@ -43,9 +43,11 @@ Se abrirá el navegador en `http://localhost:8080/index.html`.
 - **Reactivos arriba y abajo** de la flecha, con subíndices automáticos (`H2O` → H₂O) y numeración (`1) NaH, BnCl`).
 - Se puede dibujar una **molécula sobre la flecha** (por ejemplo, un dieno para Diels-Alder).
 - **Encajar Esquema**, **Centrar entre Flechas**, **Alinear** y **Distribuir** para ordenar el dibujo.
+- **Alinear núcleos**: pone a la misma altura el centro de los anillos de las moléculas de cada fila (benceno, naftaleno, indol con su pirimidina…); la flecha y el «+» van a esa altura y las moléculas sin anillos se centran en ella. Encajar Esquema también alinea así.
 
 ### Modo Problema
 - Enmarca cada molécula de la ruta en un recuadro y convierte las letras sueltas en **incógnitas** (A, B, C…), siguiendo el orden de las flechas.
+- **Varios reactivos con «+»** (`1a + 2a → 3a`): con un recuadro seleccionado, *Añadir otro reactivo* pone otro al lado y aparta la flecha. **Encajar Esquema** los mantiene juntos.
 - **Recuadro de referencias** punteado (tecla `R`) para definir abreviaturas: `Ac = H3C-C(=O)~ | Bn = PhCH2~ | Py = Piridina`.
 
 ### Validación química

@@ -36,6 +36,47 @@ export function smallestRingWithBond(a, b, state, nb = neighborMap(state)) {
   return null;
 }
 
+/**
+ * Núcleo de una molécula: el contorno de todos sus anillos (benceno, naftaleno, indol con su
+ * pirimidina...), sin las cadenas que cuelgan. Devuelve su centro { x, y }, o null si no tiene
+ * anillos. Es la altura a la que se dibujan la flecha y el "+" en los esquemas publicados.
+ */
+export function ringCoreCenter(atoms, state) {
+  const ids = new Set(atoms.map(a => a.id));
+  const nb = new Map(Array.from(ids, id => [id, []]));
+  for (const b of state.bonds.values()) {
+    if (!ids.has(b.atom1) || !ids.has(b.atom2)) continue;
+    nb.get(b.atom1).push({ to: b.atom2, bond: b.id });
+    nb.get(b.atom2).push({ to: b.atom1, bond: b.id });
+  }
+
+  // Enlaces puente (Tarjan): todos los demás están en algún anillo
+  const disc = new Map(), low = new Map(), bridges = new Set();
+  const dfs = (u, parentBond) => {
+    disc.set(u, disc.size);
+    low.set(u, disc.get(u));
+    for (const { to, bond } of nb.get(u)) {
+      if (bond === parentBond) continue;
+      if (disc.has(to)) {
+        low.set(u, Math.min(low.get(u), disc.get(to)));
+      } else {
+        dfs(to, bond);
+        low.set(u, Math.min(low.get(u), low.get(to)));
+        if (low.get(to) > disc.get(u)) bridges.add(bond);
+      }
+    }
+  };
+  for (const id of ids) if (!disc.has(id)) dfs(id, null);
+
+  // Átomos de anillo: los que tienen algún enlace que no es puente
+  const ringAtoms = Array.from(ids)
+    .filter(id => nb.get(id).some(e => !bridges.has(e.bond)))
+    .map(id => state.atoms.get(id));
+  if (ringAtoms.length === 0) return null;
+  const xs = ringAtoms.map(a => a.x), ys = ringAtoms.map(a => a.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
 const normalize = (t) => Math.atan2(Math.sin(t), Math.cos(t));
 
 /**

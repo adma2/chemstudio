@@ -284,7 +284,15 @@ export class SelectTool {
       const b = this.state.bonds.get(id);
       if (b) { atomIds.add(b.atom1); atomIds.add(b.atom2); }
     }
+    // Un co-reactivo unido con "+" se arrastra junto con su grupo (A + X)
+    const movingBoxIds = new Set(this.state.selected.boxes);
     for (const id of this.state.selected.boxes) {
+      const box = this.state.referenceBoxes.get(id);
+      if (box && box.boxType === 'compound') {
+        for (const b of ProblemBuilder.reactantGroupOf(box, this.state)) movingBoxIds.add(b.id);
+      }
+    }
+    for (const id of movingBoxIds) {
       const box = this.state.referenceBoxes.get(id);
       if (box && box.boxType === 'compound') {
         for (const a of ProblemBuilder.getAtomsInsideBox(box, this.state)) atomIds.add(a.id);
@@ -305,7 +313,7 @@ export class SelectTool {
       if (l) this.initialPositions.get('labels').set(id, { x: l.x, y: l.y });
     }
 
-    for (const id of this.state.selected.boxes) {
+    for (const id of movingBoxIds) {
       const b = this.state.referenceBoxes.get(id);
       if (b) this.initialPositions.get('boxes').set(id, { x: b.x, y: b.y });
     }

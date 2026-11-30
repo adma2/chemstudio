@@ -949,8 +949,8 @@ export class ChemApp {
       this.updateValenceStatus();
     });
 
-    document.getElementById('btn-align-h')?.addEventListener('click', () => {
-      this.alignSelected('h-centers');
+    document.getElementById('btn-align-cores')?.addEventListener('click', () => {
+      this.alignCores();
     });
 
     document.getElementById('btn-align-v')?.addEventListener('click', () => {
@@ -1124,13 +1124,24 @@ export class ChemApp {
     }
     this.state.saveSnapshot();
 
-    if (type === 'h-centers') {
-      ChemAligner.alignHorizontalCenters(items);
-    } else if (type === 'v-centers') {
+    if (type === 'v-centers') {
       ChemAligner.alignVerticalCenters(items);
     }
 
     this.renderer.render();
+  }
+
+  /** Alinea por su núcleo (el centro de sus anillos) las moléculas de cada fila */
+  alignCores() {
+    const before = this.state.makeSnapshot();
+    const { rows, moved } = ChemAligner.alignCores(this.state, this.state.selected);
+    if (rows === 0) {
+      showToast('No hay moléculas en fila que alinear (unidas por flechas horizontales o «+»), ni 2 seleccionadas.');
+      return;
+    }
+    if (this.state.makeSnapshot() !== before) this.state.saveSnapshot(before);
+    this.renderer.render();
+    showToast(moved > 0 ? `Núcleos alineados: ${moved} ${moved === 1 ? 'molécula movida' : 'moléculas movidas'}.` : 'Los núcleos ya estaban alineados.');
   }
 
   centerSelectedBetweenArrows() {
@@ -1509,19 +1520,6 @@ export class ChemApp {
       }
     });
 
-    // Control de Cargas y Pares Electrónicos
-    const getActiveAtoms = () => {
-      if (this.renderer.hoveredAtomId) {
-        const a = this.state.getAtom(this.renderer.hoveredAtomId);
-        if (a) return [a];
-      }
-      if (this.state.selected.atoms.size > 0) {
-        return Array.from(this.state.selected.atoms).map(id => this.state.getAtom(id)).filter(Boolean);
-      }
-      const allAtoms = Array.from(this.state.atoms.values());
-      return allAtoms.length > 0 ? [allAtoms[allAtoms.length - 1]] : [];
-    };
-
     // Control de Selección de Grupos Funcionales y Protectores Rápidos (OMs, OTs, etc.)
     const quickGroupInput = document.getElementById('input-quick-group');
     const btnSelectGroup = document.getElementById('btn-select-group') || document.getElementById('btn-sprout-group');
@@ -1675,31 +1673,6 @@ export class ChemApp {
       this.setActiveChargeMode(null);
     });
 
-    document.getElementById('btn-quick-pyridinium')?.addEventListener('click', () => {
-      let targetAtom = null;
-      for (const [atomId, info] of this.state.valenceErrors.entries()) {
-        if (info.hasError && info.message.includes('Nitrógeno')) {
-          targetAtom = this.state.getAtom(atomId);
-          break;
-        }
-      }
-      if (!targetAtom) {
-        const atoms = getActiveAtoms();
-        targetAtom = atoms.length > 0 ? atoms[0] : null;
-      }
-      if (targetAtom) {
-        this.state.saveSnapshot();
-        targetAtom.charge = 1;
-        targetAtom.lonePairs = 0;
-        if (targetAtom.label && (targetAtom.label.endsWith('-') || targetAtom.label.endsWith('−'))) {
-          targetAtom.label = null;
-        }
-        this.state.updateValences();
-        this.renderer.render();
-        this.updateValenceStatus();
-      }
-    });
-
     // Inspector de Recuadro de Compuesto (Modo Problema)
     const getActiveCompoundBox = () => {
       let selBoxId = Array.from(this.state.selected.boxes)[0];
@@ -1848,6 +1821,17 @@ export class ChemApp {
         this.renderer.render();
         this.updateInspectors();
       }
+    });
+
+    // Otro reactivo unido con "+" (1a + 2a → 3a)
+    document.getElementById('btn-add-coreactant')?.addEventListener('click', () => {
+      const box = this.state.referenceBoxes.get(Array.from(this.state.selected.boxes)[0]);
+      if (!box || box.boxType !== 'compound') return;
+      const { newBox } = ProblemBuilder.addCoReactant(box, this.state);
+      this.state.clearSelection();
+      this.state.selected.boxes.add(newBox.id);
+      this.renderer.render();
+      this.updateInspectors();
     });
 
     document.getElementById('btn-extend-problem-right')?.addEventListener('click', () => {

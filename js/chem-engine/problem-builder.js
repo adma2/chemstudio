@@ -6,6 +6,7 @@
 
 import { getMoleculeBoundingBox, getAllMolecules, getConnectedMoleculeAtoms, getArrowBendCorner } from './elements.js';
 import { ChemAligner } from './aligner.js';
+import { ringCoreCenter } from './ring-geometry.js';
 
 export class ProblemBuilder {
   /**
@@ -291,7 +292,7 @@ export class ProblemBuilder {
     for (const n of ordered) {
       if (n.kind === 'mol') {
         const { centerX, centerY, width, height } = n.rect;
-        const halfW = Math.max(70, Math.round(width / 2 + 26));
+        const halfW = Math.max(this.MIN_HALF_WIDTH, Math.round(width / 2 + 26));
         const halfH = Math.max(55, Math.round(height / 2 + 28));
         state.addReferenceBox({
           boxType: 'compound', label: n.letter || nextKnownLabel(),
@@ -482,6 +483,139 @@ export class ProblemBuilder {
     this.assignUnknownLetters(state);
 
     return { arrow, newBox };
+  }
+
+  /** Espacio entre dos co-reactivos, donde va el signo "+" */
+  static PLUS_GAP = 28;
+
+  /**
+   * Distancia de cada molécula al centro del "+" que las une al encajar (~1,6 enlaces, como en los
+   * esquemas publicados). Se mide desde lo dibujado, no desde el recuadro.
+   */
+  static PLUS_SPACE = 60;
+
+  /**
+   * Medio ancho mínimo del recuadro de una molécula al ajustarlo: así una molécula estrecha (un
+   * alquino vertical, HCl...) no queda rodeada de hueco y la flecha empieza cerca de ella.
+   */
+  static MIN_HALF_WIDTH = 40;
+
+  /**
+   * Grupos de co-reactivos (o co-productos) unidos con "+": recuadros con el mismo 'reactantGroup'.
+   * Devuelve los grupos de dos o más recuadros, cada uno ordenado de izquierda a derecha.
+   */
+  static reactantGroups(state) {
+    const groups = new Map();
+    for (const b of state.referenceBoxes.values()) {
+      if (b.boxType !== 'compound' || !b.reactantGroup) continue;
+      if (!groups.has(b.reactantGroup)) groups.set(b.reactantGroup, []);
+      groups.get(b.reactantGroup).push(b);
+    }
+    const centerX = (b) => b.x + b.width / 2;
+    return Array.from(groups.values())
+      .filter(g => g.length > 1)
+      .map(g => g.sort((a, b) => centerX(a) - centerX(b)));
+  }
+
+  /** Recuadros unidos con "+" al recuadro dado (él incluido), de izquierda a derecha */
+  static reactantGroupOf(box, state) {
+    return this.reactantGroups(state).find(g => g.includes(box)) || [box];
+  }
+
+  /**
+   * Centro de cada signo "+": a medio camino entre dos co-reactivos seguidos. Con los recuadros
+   * visibles, entre sus bordes; ocultos, entre lo que se ve (la molécula o la letra), para que el
+   * "+" no quede más cerca de uno que de otro.
+   */
+  static plusSigns(state) {
+    const byContent = state.showCompoundBoxes === false;
+    const extent = (b) => byContent ? this.contentExtentX(b, state) : { minX: b.x, maxX: b.x + b.width };
+    const signs = [];
+    for (const g of this.reactantGroups(state)) {
+      for (let i = 0; i + 1 < g.length; i++) {
+        const a = g[i], b = g[i + 1];
+        signs.push({ x: (extent(a).maxX + extent(b).minX) / 2, y: (this.boxAxisY(a, state) + this.boxAxisY(b, state)) / 2 });
+      }
+    }
+    return signs;
+  }
+
+  /** Extremos izquierdo y derecho de lo que se ve en un recuadro: su molécula o su letra */
+  static contentExtentX(box, state) {
+    const atoms = this.getAtomsInsideBox(box, state);
+    const bb = atoms.length > 0 && getMoleculeBoundingBox(atoms, state, 2.0);
+    if (bb) return { minX: bb.minX, maxX: bb.maxX };
+    const { W } = this.unknownSize(String(box.unknownLetter || box.label || 'A').trim() || 'A');
+    const cx = box.x + box.width / 2;
+    return { minX: cx - W / 2, maxX: cx + W / 2 };
+  }
+
+  /**
+   * Altura del eje de un recuadro en su fila: la del centro de los anillos de su molécula, para que
+   * los bencenos de una fila queden al mismo nivel; si no tiene anillos, su centro.
+   */
+  static boxAxisY(box, state) {
+    const core = ringCoreCenter(this.getAtomsInsideBox(box, state), state);
+    return core ? core.y : box.y + box.height / 2;
+  }
+
+  /**
+   * Añade otro reactivo unido con "+" al recuadro (A → A + X, como "1a + 2a → 3a").
+   * Va a la derecha del grupo, o a la izquierda si el eje activo del recuadro es el izquierdo.
+   * Si de ese lado sale (o llega) una flecha, la flecha y lo que cuelga de ella se apartan para
+   * dejarle sitio. También sirve para productos (→ B + C).
+   */
+  static addCoReactant(sourceBox, state) {
+    state.saveSnapshot();
+    const dir = sourceBox.activeAxis === 'left' ? -1 : 1;
+    if (!sourceBox.reactantGroup) sourceBox.reactantGroup = state.generateId('grp');
+    const group = this.reactantGroupOf(sourceBox, state);
+    const edge = dir > 0 ? group[group.length - 1] : group[0];
+
+    const width = 140, height = 110, gap = this.PLUS_GAP;
+    const shift = dir * (width + gap);
+    this.makeRoomBeside(edge, group, shift, state);
+
+    const label = this.getNextLabel(state);
+    const newBox = state.addReferenceBox({
+      boxType: 'compound', label, unknownLetter: label,
+      x: dir > 0 ? edge.x + edge.width + gap : edge.x - gap - width,
+      y: edge.y + edge.height / 2 - height / 2,
+      width, height,
+      reactantGroup: sourceBox.reactantGroup,
+      activeAxis: dir > 0 ? 'right' : 'left'
+    });
+    this.assignUnknownLetters(state);
+    return { newBox };
+  }
+
+  /**
+   * Desplaza 'shift' en horizontal las flechas que tocan el lado de 'edge' hacia el que se crece,
+   * junto con los recuadros (y sus moléculas) que cuelgan de ellas.
+   */
+  static makeRoomBeside(edge, group, shift, state) {
+    const right = shift > 0;
+    const groupIds = new Set(group.map(b => b.id));
+    const side = right ? edge.x + edge.width : edge.x;
+    const onSide = (x, y) => (right ? x >= side - 2 : x <= side + 2) &&
+      y >= edge.y - 10 && y <= edge.y + edge.height + 10 && this.distPointToBox(x, y, edge) < 45;
+
+    const sideArrows = Array.from(state.arrows.values()).filter(a => onSide(a.x1, a.y1) || onSide(a.x2, a.y2));
+    const moving = new Set();
+    for (const a of sideArrows) {
+      const { starts, ends } = ChemAligner.arrowBoxes(a, state);
+      for (const id of [...starts, ...ends]) {
+        if (groupIds.has(id)) continue;
+        const branch = ChemAligner.connectedBoxes(id, a, state);
+        // Ciclo que vuelve al grupo: no se puede apartar un lado sin el otro
+        if (group.some(b => branch.has(b.id))) return;
+        branch.forEach(x => moving.add(x));
+      }
+    }
+    if (moving.size) ChemAligner.createMover(moving, null, state)(shift, 0);
+    for (const a of sideArrows) {
+      for (const k of ['x1', 'x2', 'xTop', 'xBottom', 'stemEndX', 'stemStartX']) if (Number.isFinite(a[k])) a[k] += shift;
+    }
   }
 
   /**
@@ -744,7 +878,7 @@ export class ProblemBuilder {
     const padX = padding;
     const padY = 28;
 
-    const halfW = Math.max(70, Math.round(bbox.width / 2 + padX));
+    const halfW = Math.max(this.MIN_HALF_WIDTH, Math.round(bbox.width / 2 + padX));
     const halfH = Math.max(55, Math.round(bbox.height / 2 + padY));
 
     box.width = halfW * 2;

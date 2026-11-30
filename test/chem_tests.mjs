@@ -915,7 +915,7 @@ console.log('✓ Ramas de bifurcación apuntan con exactitud matemática a los c
   console.assert(bent.arrow.bend === 'vh' && bent.arrow.y2 > bent.arrow.y1 + 50 && bent.arrow.x2 > bent.arrow.x1 + 50, 'La flecha en L no se endereza');
   console.assert(Math.abs(bent.newBox.x - bent.arrow.x2) <= 10 && Math.abs(bent.newBox.y + bent.newBox.height / 2 - bent.arrow.y2) < 1, 'El destino de la L queda en la punta');
 
-  console.assert(src.width === 140, 'Un recuadro con molécula no se compacta');
+  console.assert(!src.compacted && src.width >= 2 * ProblemBuilder.MIN_HALF_WIDTH, `Un recuadro con molécula no se compacta (w=${src.width})`);
   console.log('✓ Incógnita final compacta e intermedias compactas (sin espacio en blanco junto a las flechas)');
 }
 
@@ -2009,4 +2009,163 @@ console.log('\n--- TEST: Arrastrar una molécula seleccionada con el recuadro --
   console.assert(regularizeRingsOf(['a'], st) === 0, 'Ya regular: no cambia');
   console.assert(regularizeClosedRing('h1', 'h2', st) === false, 'Los anillos de 6 no se tocan');
   console.log('✓ Anillos de 5 regulares');
+}
+
+// Otro reactivo con "+" (1a + 2a → 3a)
+{
+  const st = new ChemState();
+  const { boxA, arrow, boxB } = ProblemBuilder.createInitialStep(100, 200, st);
+  const bX0 = boxB.x, ax1 = arrow.x1;
+  const { newBox: X } = ProblemBuilder.addCoReactant(boxA, st);
+  const gap = ProblemBuilder.PLUS_GAP;
+  console.assert(X.reactantGroup && X.reactantGroup === boxA.reactantGroup, 'El recuadro nuevo queda unido con "+" al seleccionado');
+  console.assert(X.x === boxA.x + boxA.width + gap && X.y + X.height / 2 === boxA.y + boxA.height / 2, 'Va a la derecha, a la misma altura');
+  console.assert(arrow.x1 === ax1 + X.width + gap && boxB.x === bX0 + X.width + gap, 'La flecha y el producto se apartan para dejarle sitio');
+  console.assert(arrow.x1 > X.x + X.width, 'La flecha sale ahora del nuevo reactivo');
+  const signs = ProblemBuilder.plusSigns(st);
+  console.assert(signs.length === 1 && signs[0].x === boxA.x + boxA.width + gap / 2, 'Un "+" centrado entre los dos');
+  console.assert(X.unknownLetter && X.unknownLetter !== boxA.unknownLetter && X.unknownLetter !== boxB.unknownLetter, `Letra propia (${X.unknownLetter})`);
+
+  // Un tercero: A + X + Y
+  const { newBox: Y } = ProblemBuilder.addCoReactant(boxA, st);
+  console.assert(Y.x === X.x + X.width + gap && arrow.x1 > Y.x + Y.width, 'El tercero va al final del grupo');
+  console.assert(ProblemBuilder.plusSigns(st).length === 2, 'Dos "+" para tres reactivos');
+  console.assert(ChemAligner.connectedBoxes(boxA.id, null, st).has(Y.id), 'El grupo cuenta como conectado (se mueve junto)');
+
+  // Encajar: aunque se desordenen, vuelven a quedar en fila y la flecha sale del último
+  X.y += 60; Y.x += 90;
+  ChemAligner.fitSchemeLayout(st);
+  const cy = (b) => b.y + b.height / 2;
+  console.assert(Math.abs(cy(X) - cy(boxA)) < 0.5 && Math.abs(cy(Y) - cy(boxA)) < 0.5, 'Encajar los deja a la misma altura');
+  const ext = (b) => ProblemBuilder.contentExtentX(b, st);
+  const space = 2 * ProblemBuilder.PLUS_SPACE;
+  console.assert(Math.abs(ext(X).minX - ext(boxA).maxX - space) < 0.5 && Math.abs(ext(Y).minX - ext(X).maxX - space) < 0.5, 'Encajar deja cada letra a la misma distancia del "+"');
+  console.assert(arrow.x1 > Y.x + Y.width && arrow.x1 - (Y.x + Y.width) < 20, 'La flecha sale del último reactivo');
+  console.assert(boxB.x > arrow.x2, 'El producto queda tras la flecha');
+
+  // Deshacer quita el reactivo; rehacer lo devuelve con su grupo
+  st.undo(); st.undo();
+  console.assert(ProblemBuilder.plusSigns(st).length === 1, 'Deshacer quita el último reactivo');
+
+  // Eje izquierdo: el nuevo va a la izquierda y lo de ese lado se aparta (co-producto: → Z + B)
+  const st2 = new ChemState();
+  const s2 = ProblemBuilder.createInitialStep(400, 200, st2);
+  s2.boxB.activeAxis = 'left';
+  const aX0 = s2.boxA.x, bX = s2.boxB.x;
+  const { newBox: Z } = ProblemBuilder.addCoReactant(s2.boxB, st2);
+  console.assert(Z.x + Z.width + gap === bX && s2.boxB.x === bX, 'A la izquierda del producto, que no se mueve');
+  console.assert(s2.boxA.x === aX0 - Z.width - gap && s2.arrow.x2 < Z.x, 'La flecha y el reactivo se apartan hacia la izquierda');
+  console.log('✓ Otro reactivo con "+": hace sitio, Encajar lo mantiene en fila y deshacer lo quita');
+}
+
+// Alinear núcleos: el centro de los anillos de cada molécula a la misma altura
+{
+  const { ringCoreCenter } = await import('../js/chem-engine/ring-geometry.js');
+  const hexagon = (st, p, cx, cy) => {
+    const ids = [];
+    for (let k = 0; k < 6; k++) {
+      const t = (-90 + 60 * k) * Math.PI / 180;
+      ids.push(st.addAtom({ id: `${p}${k}`, x: cx + 38 * Math.cos(t), y: cy + 38 * Math.sin(t), element: 'C' }).id);
+    }
+    for (let k = 0; k < 6; k++) st.addBond({ atom1: ids[k], atom2: ids[(k + 1) % 6], type: k % 2 ? 'double' : 'single' });
+    return ids;
+  };
+  // Cumilo: benceno con C(CH3)2Cl hacia arriba, como en 2-cloro-2-fenilpropano
+  const cumyl = (st, p, cx, cy) => {
+    const r = hexagon(st, p, cx, cy);
+    const q = st.addAtom({ id: `${p}q`, x: cx, y: cy - 76, element: 'C' });
+    st.addBond({ atom1: r[0], atom2: q.id, type: 'single' });
+    for (const [s, dx, dy, el] of [['m1', -33, -19, 'C'], ['m2', 33, -19, 'C'], ['cl', 0, -38, 'Cl']]) {
+      st.addAtom({ id: `${p}${s}`, x: q.x + dx, y: q.y + dy, element: el });
+      st.addBond({ atom1: q.id, atom2: `${p}${s}`, type: 'single' });
+    }
+    return r;
+  };
+  const atomsOf = (st, p) => [...st.atoms.values()].filter(a => a.id.startsWith(p));
+
+  // Núcleo: naftaleno = centro de los dos anillos; cadena = sin núcleo; bifenilo = entre ambos
+  const sn = new ChemState();
+  const r1 = hexagon(sn, 'n', 100, 100);
+  const r2 = ['n7', 'n8', 'n9', 'n10'].map((id, k) => sn.addAtom({ id, x: 100 + 66 + 38 * Math.cos((-30 + 60 * k) * Math.PI / 180) - 0, y: 100 + 38 * Math.sin((-30 + 60 * k) * Math.PI / 180), element: 'C' }).id);
+  sn.addBond({ atom1: r1[1], atom2: r2[0], type: 'single' }); sn.addBond({ atom1: r2[0], atom2: r2[1], type: 'single' });
+  sn.addBond({ atom1: r2[1], atom2: r2[2], type: 'single' }); sn.addBond({ atom1: r2[2], atom2: r2[3], type: 'single' });
+  sn.addBond({ atom1: r2[3], atom2: r1[2], type: 'single' });
+  const cn = ringCoreCenter(atomsOf(sn, 'n'), sn);
+  console.assert(cn && Math.abs(cn.y - 100) < 0.5 && cn.x > 120 && cn.x < 150, `Naftaleno: núcleo en el centro de los dos anillos (${JSON.stringify(cn)})`);
+  const sc = new ChemState();
+  sc.addAtom({ id: 'k1', x: 0, y: 0, element: 'C' }); sc.addAtom({ id: 'k2', x: 33, y: 19, element: 'O' });
+  sc.addBond({ atom1: 'k1', atom2: 'k2', type: 'single' });
+  console.assert(ringCoreCenter(atomsOf(sc, 'k'), sc) === null, 'Una cadena no tiene núcleo');
+  const sb = new ChemState();
+  const b1 = hexagon(sb, 'a', 100, 100), b2 = hexagon(sb, 'b', 100, 200);
+  sb.addBond({ atom1: b1[3], atom2: b2[0], type: 'single' });
+  const cb = ringCoreCenter([...sb.atoms.values()], sb);
+  console.assert(Math.abs(cb.y - 150) < 0.5, 'Bifenilo: centro entre los dos anillos');
+
+  // Botón: benceno + cumilo → (flecha); el cumilo baja/sube hasta el nivel del benceno
+  const st = new ChemState();
+  hexagon(st, 'p', 100, 300);
+  cumyl(st, 'c', 260, 330);
+  st.addTextLabel({ id: 'plus', x: 180, y: 320, text: '+', fontSize: 22, isIntermediary: false });
+  const arr = st.addArrow({ x1: 320, y1: 310, x2: 430, y2: 310, reagentsTop: 'AlCl3' });
+  const down = st.addArrow({ x1: 260, y1: 380, x2: 260, y2: 460 });
+  const ring = () => ringCoreCenter(atomsOf(st, 'c').filter(a => /^c\d$/.test(a.id)), st);
+  const res = ChemAligner.alignCores(st);
+  console.assert(res.rows === 1 && res.moved === 1, `Una fila, una molécula movida (${JSON.stringify(res)})`);
+  console.assert(Math.abs(ring().y - 300) < 0.5, 'El anillo del cumilo queda al nivel del benceno');
+  console.assert(Math.abs(st.getAtom('p0').y - (300 - 38)) < 0.01, 'El benceno (el primero por la izquierda) no se mueve');
+  console.assert(arr.y1 === 300 && arr.y2 === 300, 'La flecha de la fila pasa a la altura de los núcleos');
+  console.assert(st.textLabels.get('plus').y === 308, 'El "+" también');
+  console.assert(down.y1 === 350 && down.y2 === 460, 'La flecha que baja del cumilo lo sigue');
+  console.assert(ChemAligner.alignCores(st).moved === 0, 'Ya alineado: no mueve nada');
+
+  // Encajar: "A + X" con moléculas dentro queda alineado por los núcleos y cada molécula en su recuadro
+  const se = new ChemState();
+  const { boxA, arrow, boxB } = ProblemBuilder.createInitialStep(100, 300, se);
+  hexagon(se, 'p', boxA.x + 70, 300);
+  const { newBox: X } = ProblemBuilder.addCoReactant(boxA, se);
+  cumyl(se, 'c', X.x + 70, 340);
+  ProblemBuilder.autoFitBox(boxA, se); ProblemBuilder.autoFitBox(X, se);
+  ChemAligner.fitSchemeLayout(se);
+  ChemAligner.fitSchemeLayout(se);
+  const core = (p) => ringCoreCenter(atomsOf(se, p).filter(a => new RegExp(`^${p}\\d$`).test(a.id)), se);
+  console.assert(Math.abs(core('c').y - core('p').y) < 0.5, `Encajar alinea los núcleos de A + X (${core('p').y} / ${core('c').y})`);
+  console.assert(Math.abs(arrow.y1 - core('p').y) < 0.5, 'La flecha sale a la altura de los núcleos');
+  const inside = (a, b) => a.x >= b.x && a.x <= b.x + b.width && a.y >= b.y && a.y <= b.y + b.height;
+  console.assert(atomsOf(se, 'c').every(a => inside(a, X)), 'La molécula de X sigue dentro de su recuadro');
+  console.assert(Math.abs(ProblemBuilder.plusSigns(se)[0].y - core('p').y) < 0.5, 'El "+" a la altura de los núcleos');
+  // Z → A + X → B con X muy desordenado: al ponerlo en fila y luego mover el grupo, su molécula va con él
+  const sz = new ChemState();
+  const s3 = ProblemBuilder.createInitialStep(400, 300, sz);
+  hexagon(sz, 'p', s3.boxA.x + 70, 300);
+  const { newBox: X3 } = ProblemBuilder.addCoReactant(s3.boxA, sz);
+  X3.x += 300; X3.y += 250;
+  hexagon(sz, 'c', X3.x + 70, X3.y + 55);
+  sz.addReferenceBox({ boxType: 'compound', label: 'Z', x: 0, y: 245, width: 140, height: 110 });
+  sz.addArrow({ x1: 156, y1: 300, x2: s3.boxA.x - 16, y2: 300, type: 'normal' });
+  ChemAligner.fitSchemeLayout(sz);
+  console.assert(s3.boxA.x < 400, 'La flecha de Z mueve el grupo');
+  console.assert([...sz.atoms.values()].filter(a => a.id.startsWith('c')).every(a => inside(a, X3)), 'La molécula de X se mueve con su recuadro');
+
+  // Como en el esquema publicado: arilo con su pirimidina debajo + alquino → producto. El núcleo es
+  // el conjunto de anillos; la flecha y el "+" van a su altura y el alquino (sin anillos) se centra ahí
+  const sp = new ChemState();
+  const s4 = ProblemBuilder.createInitialStep(100, 300, sp);
+  const top = hexagon(sp, 'i', s4.boxA.x + 70, 270), bot = hexagon(sp, 'y', s4.boxA.x + 70, 382);
+  sp.addBond({ atom1: top[3], atom2: bot[0], type: 'single' });
+  const union = ringCoreCenter([...sp.atoms.values()], sp);
+  console.assert(Math.abs(union.y - 326) < 0.5, `El núcleo abarca los dos anillos (${union.y})`);
+  const { newBox: K } = ProblemBuilder.addCoReactant(s4.boxA, sp);
+  ['k1', 'k2', 'k3', 'k4'].forEach((id, i) => sp.addAtom({ id, x: K.x + 70, y: 230 + 38 * i, element: 'C' }));
+  sp.addBond({ atom1: 'k1', atom2: 'k2', type: 'single' }); sp.addBond({ atom1: 'k2', atom2: 'k3', type: 'triple' }); sp.addBond({ atom1: 'k3', atom2: 'k4', type: 'single' });
+  ProblemBuilder.autoFitBox(s4.boxA, sp); ProblemBuilder.autoFitBox(K, sp);
+  ChemAligner.fitSchemeLayout(sp);
+  const coreY = ringCoreCenter(atomsOf(sp, 'i').concat(atomsOf(sp, 'y')), sp).y;
+  const ky = atomsOf(sp, 'k').map(a => a.y);
+  console.assert(Math.abs((Math.min(...ky) + Math.max(...ky)) / 2 - coreY) < 0.5, 'El alquino se centra en el núcleo de la fila');
+  console.assert(Math.abs(s4.arrow.y1 - coreY) < 0.5 && Math.abs(ProblemBuilder.plusSigns(sp)[0].y - coreY) < 0.5, 'Flecha y "+" a la altura del núcleo');
+  const kx = ProblemBuilder.contentExtentX(K, sp);
+  console.assert(K.width < 100 && s4.arrow.x1 - kx.maxX < 45, `La flecha empieza cerca del alquino estrecho (${s4.arrow.x1 - kx.maxX} px)`);
+  console.assert(Math.abs(kx.minX - ProblemBuilder.contentExtentX(s4.boxA, sp).maxX - 2 * ProblemBuilder.PLUS_SPACE) < 0.5, 'El "+" a la misma distancia de las dos moléculas');
+  console.log('✓ Alinear núcleos: botón, Encajar y "+" por el centro de los anillos');
 }
