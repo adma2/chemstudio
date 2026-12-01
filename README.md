@@ -1,115 +1,119 @@
 # ChemStudio ⬡
 
-> **Editor químico web para esquemas de reacción y problemas de Olimpiadas de Química**
+**English** | [Español](README.es.md)
 
-ChemStudio sirve para dibujar rutas sintéticas de química orgánica y convertirlas en problemas de olimpiada. Incluye conformaciones de silla, flechas con reactivos, recuadros de incógnitas, recuadro de abreviaturas y validación de valencias. Puede funcionar entero en el navegador, sin instalar nada.
+> **Web-based chemical editor for reaction schemes and Chemistry Olympiad problems**
 
-### **[▶ Probar ChemStudio en línea](https://adma2.github.io/chemstudio/)**
+ChemStudio lets you draw organic synthesis routes and turn them into Olympiad-style problems. It supports chair conformations, arrows with reagents, unknown-compound boxes, an abbreviations box and valence checking. It runs entirely in the browser, with nothing to install.
 
-![Captura de ChemStudio con un esquema de síntesis a partir de glucosa](docs/screenshot-v1.4.png)
+### **[▶ Try ChemStudio online](https://adma2.github.io/chemstudio/)**
+
+![ChemStudio screenshot showing a synthesis scheme starting from glucose](docs/screenshot-v1.4.png)
+
+> **Note:** the user interface is currently in Spanish. Button names are given below in English, with the Spanish label in parentheses so you can find them in the app.
 
 ---
 
-## Cómo usarlo
+## Getting started
 
-**En línea:** entra en [adma2.github.io/chemstudio](https://adma2.github.io/chemstudio/). Cada persona trabaja con su propia copia en su navegador. Para conservar un dibujo, usa **Guardar** (JSON) o exporta a SVG/PNG.
+**Online:** go to [adma2.github.io/chemstudio](https://adma2.github.io/chemstudio/). Each user works on their own copy in their browser. To keep a drawing, use **Save** (*Guardar*, JSON) or export it to SVG/PNG.
 
-**En tu ordenador:** descarga el repositorio y abre `index.html` en Chrome, Edge o Firefox. Con Python instalado, ejecuta un servidor local:
+**On your computer:** download the repository and open `index.html` in Chrome, Edge or Firefox. If you have Python installed, you can run a local server:
 ```bash
 python server.py
 ```
-Se abrirá el navegador en `http://localhost:8080/index.html`.
+Your browser will open at `http://localhost:8080/index.html`.
 
 ---
 
-## Características
+## Features
 
-### Dibujo de moléculas
-- Enlaces de **longitud fija** con ajuste a ángulos de 30°.
-- **Clic en un enlace**: Paso de simple → doble → triple → cuña sólida → cuña a trazos → ondulado.
-- **Etiquetas automáticas**: los heteroátomos muestran sus hidrógenos según sus enlaces (`OH`, `NH2`, `O`, `N`…) y se colocan del lado correcto (`HO–` / `–OH`).
-- **Cargas formales automáticas** en amonio, nitro, piridinio, oxonio, etc.
-- **Plantillas de anillos**: benceno, ciclohexano y ciclopentano. Se pueden fusionar al hacer clic sobre un enlace (como benceno -> naftaleno)
-- **Grupos y protectores rápidos**: OMs, OTs, OAc, OBn, Ph, COOMe, TBDPS…
+### Drawing molecules
+- **Fixed-length bonds** that snap to 30° angles.
+- **Click a bond** to cycle through single → double → triple → solid wedge → hashed wedge → wavy.
+- **Automatic labels**: heteroatoms show their hydrogens based on their bonds (`OH`, `NH2`, `O`, `N`…) and are placed on the correct side (`HO–` / `–OH`).
+- **Automatic formal charges** for ammonium, nitro, pyridinium, oxonium, etc.
+- **Ring templates**: benzene, cyclohexane and cyclopentane. Rings can be fused by clicking on a bond (e.g. benzene → naphthalene).
+- **Quick groups and protecting groups**: OMs, OTs, OAc, OBn, Ph, COOMe, TBDPS…
 
-### Conformaciones de silla
-- Silla de **ciclohexano** y de **piranosa** con el modelo de los exámenes IChO (borde frontal remarcado).
-- Al hacer clic en un vértice o al trazar un enlace desde él, el sustituyente sigue la dirección **axial** o **ecuatorial** libre.
-- Tecla `C` alterna entre silla normal y giro de silla.
+### Chair conformations
+- **Cyclohexane** and **pyranose** chairs drawn in the style used in IChO exams (front edge in bold).
+- When you click a vertex or draw a bond from it, the substituent follows the free **axial** or **equatorial** direction.
+- The `C` key toggles between the normal chair and the ring-flipped chair.
 
-### Flechas y esquemas de reacción
-- Flechas de cualquier longitud con ajuste a 0°, 45°, 90°…
-- Flechas de **bifurcación**, **convergencia**, **doblada en L** y **punteada**.
-- **Reactivos arriba y abajo** de la flecha, con subíndices automáticos (`H2O` → H₂O) y numeración (`1) NaH, BnCl`).
-- Se puede dibujar una **molécula sobre la flecha** (por ejemplo, un dieno para Diels-Alder).
-- **Encajar Esquema**, **Centrar entre Flechas**, **Alinear** y **Distribuir** para ordenar el dibujo.
-- **Alinear núcleos**: pone a la misma altura el centro de los anillos de las moléculas de cada fila (benceno, naftaleno, indol con su pirimidina…); la flecha y el «+» van a esa altura y las moléculas sin anillos se centran en ella. Encajar Esquema también alinea así.
+### Arrows and reaction schemes
+- Arrows of any length, snapping to 0°, 45°, 90°…
+- **Branching**, **converging**, **L-shaped** and **dashed** arrows.
+- **Reagents above and below** the arrow, with automatic subscripts (`H2O` → H₂O) and step numbering (`1) NaH, BnCl`).
+- You can draw a **molecule on top of the arrow** (for example, a diene for a Diels–Alder reaction).
+- **Fit Scheme** (*Encajar Esquema*), **Center Between Arrows** (*Centrar entre Flechas*), **Align** (*Alinear*) and **Distribute** (*Distribuir*) to tidy up the drawing.
+- **Align Cores** (*Alinear núcleos*): vertically aligns the ring centers of the molecules in each row (benzene, naphthalene, indole fused to its pyrimidine…); arrows and “+” signs are placed at that height, and molecules without rings are centered on it. Fit Scheme also aligns rows this way.
 
-### Modo Problema
-- Enmarca cada molécula de la ruta en un recuadro y convierte las letras sueltas en **incógnitas** (A, B, C…), siguiendo el orden de las flechas.
-- **Varios reactivos con «+»** (`1a + 2a → 3a`): con un recuadro seleccionado, *Añadir otro reactivo* pone otro al lado y aparta la flecha. **Encajar Esquema** los mantiene juntos.
-- **Recuadro de referencias** punteado (tecla `R`) para definir abreviaturas: `Ac = H3C-C(=O)~ | Bn = PhCH2~ | Py = Piridina`.
+### Problem Mode
+- Frames each molecule in the route with a box and turns standalone letters into **unknowns** (A, B, C…), following the order of the arrows.
+- **Multiple reactants with “+”** (`1a + 2a → 3a`): with a box selected, *Add another reactant* (*Añadir otro reactivo*) places a new one next to it and moves the arrow aside. **Fit Scheme** keeps them together.
+- Dashed **reference box** (`R` key) for defining abbreviations: `Ac = H3C-C(=O)~ | Bn = PhCH2~ | Py = Piridina`.
 
-### Validación química
-- Marca en rojo los átomos con más enlaces de los permitidos y avisa en la barra inferior.
+### Chemistry validation
+- Highlights in red any atom with more bonds than allowed and shows a warning in the status bar.
 
-### Exportación
-- **SVG vectorial** para Word o LaTeX.
-- **PNG a 300 DPI** para imprimir o pegar en editor de texto.
-- **Guardar / Abrir** proyectos en formato JSON.
-- **Modo oscuro** y **modo blanco y negro** para exámenes.
-- Galería de **ejemplos** listos para cargar.
-
----
-
-## Atajos de teclado
-
-Con el cursor sobre un átomo (o con átomos seleccionados):
-
-| Tecla | Acción |
-|---|---|
-| `1` | Brota un enlace: metilo → isopropilo → terc-butilo |
-| `C`, `O`, `N`, `S`, `P`, `F`, `I`, `H` | Cambia el elemento |
-| `L` / `B` / `K` | Cloro / Bromo / Silicio |
-| `G` | Aplica el grupo escrito en el panel (OMs por defecto) |
-| `+` / `-` / `0` | Sube, baja o restablece la carga formal |
-| `:` | Añade pares de electrones libres |
-
-Con el cursor sobre un enlace:
-
-| Tecla | Acción |
-|---|---|
-| `1` | Cicla simple → doble → triple |
-| `2` / `3` | Doble / triple |
-
-Herramientas (sin el cursor sobre un átomo):
-
-| Tecla | Herramienta |
-|---|---|
-| `V` o `S` | Seleccionar |
-| `B` | Enlace |
-| `A` | Flecha |
-| `C` | Silla |
-| `T` | Texto |
-| `R` | Recuadro de referencias |
-| `E` | Borrador |
-| `Ctrl+Z` / `Ctrl+Y` | Deshacer / Rehacer |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / cortar / pegar |
-| `Supr` | Borrar la selección |
-| Clic derecho + arrastrar | Desplazarse en el lienzo |
-| Rueda del ratón | Zoom |
+### Export
+- **Vector SVG** for Word or LaTeX.
+- **300 DPI PNG** for printing or pasting into a text editor.
+- **Save / Open** projects in JSON format.
+- **Dark mode** and **black-and-white mode** for exams.
+- Gallery of ready-to-load **examples** (*Ejemplos*).
 
 ---
 
-## Para desarrolladores
+## Keyboard shortcuts
 
-El código fuente está en `js/` (módulos ES). La página carga `js/bundle.js`, que une todos los módulos para que funcione también abriendo el archivo sin servidor. **No edites `bundle.js` a mano**: después de cambiar algo en `js/`, regenéralo con:
+With the cursor over an atom (or with atoms selected):
+
+| Key | Action |
+|---|---|
+| `1` | Sprout a bond: methyl → isopropyl → tert-butyl |
+| `C`, `O`, `N`, `S`, `P`, `F`, `I`, `H` | Change the element |
+| `L` / `B` / `K` | Chlorine / Bromine / Silicon |
+| `G` | Apply the group typed in the panel (OMs by default) |
+| `+` / `-` / `0` | Increase, decrease or reset the formal charge |
+| `:` | Add lone pairs |
+
+With the cursor over a bond:
+
+| Key | Action |
+|---|---|
+| `1` | Cycle single → double → triple |
+| `2` / `3` | Double / triple |
+
+Tools (with the cursor not over an atom):
+
+| Key | Tool |
+|---|---|
+| `V` or `S` | Select |
+| `B` | Bond |
+| `A` | Arrow |
+| `C` | Chair |
+| `T` | Text |
+| `R` | Reference box |
+| `E` | Eraser |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste |
+| `Delete` | Delete the selection |
+| Right-click + drag | Pan the canvas |
+| Mouse wheel | Zoom |
+
+---
+
+## For developers
+
+The source code lives in `js/` as plain JavaScript ES modules, with no frameworks or external dependencies. The page loads `js/bundle.js`, which combines all the modules so the app also works when `index.html` is opened directly without a server. **Do not edit `bundle.js` by hand**: after changing anything in `js/`, regenerate it with:
 
 ```bash
 node build_bundle.mjs
 ```
 
-Tests (requieren Node.js):
+Tests (require Node.js):
 
 ```bash
 node test/chem_tests.mjs
@@ -118,6 +122,6 @@ node test/test_dark_mode.mjs
 
 ---
 
-## Licencia
+## License
 
 [MIT](LICENSE) © Ángel Munguía
